@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MusicBox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MusicBox">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#fafafa; --surface:#ffffff; --line:#ececec; --text:#191919; --muted:#737373; --faint:#a3a3a3;
+    --s1:#257de0; --s2:#f47230; --grid:#f0f0f0;
+    --bad:#dc3c3d; --good:#0aac23;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ color-scheme: dark;
+      --bg:#111111; --surface:#191919; --line:#262626; --text:#efefef; --muted:#9c9c9c; --faint:#6b6b6b;
+      --s1:#338ced; --s2:#e76624; --grid:#222222; --bad:#eb6263; --good:#0aac23; }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
+    padding:0 0 calc(76px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
+  .wrap{max-width:560px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 20px 8px}
+  .top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:22px}
+  .top h1{font-size:15px;font-weight:600;letter-spacing:.2px;margin:0}
+  .top button{border:0;background:none;color:var(--muted);font-size:13px;padding:4px 0;cursor:pointer}
+  .seg{display:flex;gap:4px;background:var(--line);padding:3px;border-radius:10px;margin-bottom:26px}
+  .seg button{flex:1;border:0;background:none;color:var(--muted);font-size:13px;padding:7px 0;border-radius:8px;cursor:pointer}
+  .seg button.on{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .eyebrow{font-size:12px;color:var(--muted);letter-spacing:.3px}
+  .hero{font-size:40px;font-weight:650;letter-spacing:-1px;margin:2px 0 2px;font-variant-numeric:tabular-nums}
+  .sub{font-size:13px;color:var(--muted)}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:22px 16px;margin:26px 0 8px}
+  .stat .n{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+  .neg{color:var(--bad)}
+  .section{margin-top:34px}
+  .section h2{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.3px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:baseline}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);font-weight:400}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}
+  .chart{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 12px 8px}
+  .chart svg{display:block;width:100%;height:auto;overflow:visible}
+  .tip{position:absolute;pointer-events:none;background:var(--text);color:var(--bg);font-size:12px;padding:6px 8px;border-radius:7px;
+    white-space:nowrap;transform:translate(-50%,-100%);opacity:0;transition:opacity .12s}
+  .list{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:2px 16px}
+  .li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+  .li:last-child{border-bottom:0}
+  .li .l{color:var(--muted);font-size:14px}
+  .li .r{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+  .flag{display:inline-flex;align-items:center;gap:6px;color:var(--bad);font-weight:600}
+  .flag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--bad)}
+  .okmark{color:var(--faint);font-weight:400}
+  input.search{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:12px;padding:12px 14px;font-size:15px;outline:none}
+  .pills{display:flex;gap:6px;overflow-x:auto;margin:12px 0 6px;scrollbar-width:none}
+  .pills::-webkit-scrollbar{display:none}
+  .pill{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+  .pill.on{border-color:var(--text);color:var(--text);font-weight:600}
+  .ord{padding:14px 0;border-bottom:1px solid var(--line)}
+  .ord:last-child{border-bottom:0}
+  .ord .a{display:flex;justify-content:space-between;gap:10px}
+  .ord .nm{font-weight:600}
+  .ord .amt{font-weight:600;font-variant-numeric:tabular-nums}
+  .ord .m{font-size:12px;color:var(--muted);margin-top:2px}
+  .marks{display:flex;gap:12px;margin-top:6px;font-size:12px;color:var(--muted)}
+  .marks .x{color:var(--bad)}
+  .rep{padding:14px 0;border-bottom:1px solid var(--line)}
+  .rep:last-child{border-bottom:0}
+  .rep .a{display:flex;justify-content:space-between}
+  .bar{height:4px;background:var(--grid);border-radius:4px;margin:8px 0 6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--s1);border-radius:4px}
+  .empty{color:var(--muted);text-align:center;padding:28px 0;font-size:14px}
+  nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+    display:flex;justify-content:center;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  nav .in{display:grid;grid-template-columns:repeat(4,1fr);width:100%;max-width:560px}
+  nav button{border:0;background:none;color:var(--faint);font-size:12px;padding:8px 0;cursor:pointer;position:relative}
+  nav button.on{color:var(--text);font-weight:600}
+  nav .dot{position:absolute;top:6px;margin-left:3px;width:6px;height:6px;border-radius:50%;background:var(--bad)}
+  .mark{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;
+    background:var(--text);color:var(--bg);font-size:11px;font-weight:700;letter-spacing:.3px;overflow:hidden;flex:0 0 auto}
+  .mark img{width:100%;height:100%;object-fit:cover;display:block}
+  .brand{display:flex;align-items:center;gap:10px}
+  #load{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9;
+    transition:opacity .45s ease, visibility .45s;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none}
+  #load.done{opacity:0;visibility:hidden}
+  .ld{display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center}
+  .lw{position:relative;width:112px;height:112px;display:flex;align-items:center;justify-content:center}
+  .lw .mark{width:84px;height:84px;border-radius:24px;font-size:28px;animation:beat 1.2s ease-in-out infinite}
+  .ring{position:absolute;inset:0;border-radius:32px;border:2px solid var(--s1);opacity:0;animation:ripple 2.4s ease-out infinite}
+  .ring.r2{animation-delay:1.2s}
+  .eq{display:flex;align-items:flex-end;gap:4px;height:22px}
+  .eq i{display:block;width:4px;height:100%;border-radius:2px;background:var(--s1);transform-origin:bottom;animation:eq 1s ease-in-out infinite}
+  .eq i:nth-child(2){animation-delay:-.8s;background:var(--s2)} .eq i:nth-child(3){animation-delay:-.6s}
+  .eq i:nth-child(4){animation-delay:-.4s;background:var(--s2)} .eq i:nth-child(5){animation-delay:-.2s}
+  .ldmsg{font-size:14px;color:var(--text);min-height:20px;transition:opacity .25s}
+  .ldhint{font-size:12px;color:var(--faint)}
+  .note{position:absolute;pointer-events:none;font-size:22px;color:var(--s1);animation:floatup 1.4s ease-out forwards}
+  @keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.08)}30%{transform:scale(1)}45%{transform:scale(1.04)}}
+  @keyframes ripple{0%{transform:scale(.75);opacity:.5}100%{transform:scale(1.35);opacity:0}}
+  @keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+  @keyframes floatup{0%{transform:translate(-50%,-50%) scale(.6);opacity:0}15%{opacity:1}100%{transform:translate(calc(-50% + var(--dx)),-160%) scale(1.15) rotate(var(--rot));opacity:0}}
+  @media (prefers-reduced-motion: reduce){.lw .mark,.ring,.eq i,.note{animation:none}.ring{opacity:0}}
+  .keyform{display:flex;flex-direction:column;gap:12px;max-width:360px;margin:40px auto;text-align:center}
+  .keyform input{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:12px;padding:12px 14px;font-size:15px;outline:none;text-align:center}
+  .keyform button{border:0;background:var(--text);color:var(--bg);border-radius:12px;padding:12px;font-size:15px;font-weight:600}
+  .err{color:var(--bad);text-align:center;padding:40px 10px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="load" aria-live="polite">
+  <div class="ld">
+    <div class="lw"><span class="ring"></span><span class="ring r2"></span><span class="mark" data-logo>MB</span></div>
+    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="ldmsg" id="ldmsg">Tuning up…</div>
+    <div class="ldhint">Tap anywhere to play a note</div>
+  </div>
+</div>
+<div class="wrap">
+  <div class="top"><div class="brand"><span class="mark" data-logo>MB</span><h1>MusicBox</h1></div><button onclick="load()" id="upd">Refresh</button></div>
+  <div id="view"></div>
+</div>
+<nav><div class="in">
+  <button data-t="overview" class="on" onclick="tab('overview')">Overview</button>
+  <button data-t="attention" onclick="tab('attention')">Attention<span id="dot"></span></button>
+  <button data-t="orders" onclick="tab('orders')">Orders</button>
+  <button data-t="reps" onclick="tab('reps')">Reps</button>
+</div></nav>
+
+<script>
+// Paste the logo here as a data URL (data:image/png;base64,...) to show it in the header and loader.
+const LOGO = 'icon-192.png';
+let D = null, T = 'overview', P = 2, F = 'All', S = '';
+
+/* ---------- Loading screen ---------- */
+const LD_MSGS = ['Tuning up…', 'Counting today\'s orders…', 'Matching payments…', 'Adding up ad spend…', 'Checking rep sales…', 'Almost there…'];
+let ldTimer = null, ldI = 0, booted = false;
+(function initLoader(){
+  if (LOGO) document.querySelectorAll('[data-logo]').forEach(el => el.innerHTML = '<img alt="MusicBox" src="' + LOGO + '">');
+  const msg = document.getElementById('ldmsg');
+  ldTimer = setInterval(() => {
+    msg.style.opacity = 0;
+    setTimeout(() => { ldI = (ldI + 1) % LD_MSGS.length; msg.textContent = LD_MSGS[ldI]; msg.style.opacity = 1; }, 250);
+  }, 1500);
+  const notes = ['♪', '♫', '♩', '♬'], cols = ['var(--s1)', 'var(--s2)'];
+  const box = document.getElementById('load');
+  box.addEventListener('pointerdown', e => {
+    for (let k = 0; k < 3; k++) {
+      const n = document.createElement('span');
+      n.className = 'note';
+      n.textContent = notes[Math.floor(Math.random() * notes.length)];
+      n.style.left = e.clientX + 'px'; n.style.top = e.clientY + 'px';
+      n.style.color = cols[k % 2];
+      n.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+      n.style.setProperty('--rot', (Math.random() * 50 - 25) + 'deg');
+      n.style.animationDelay = (k * 90) + 'ms';
+      box.appendChild(n);
+      setTimeout(() => n.remove(), 1700);
+    }
+  });
+})();
+function hideLoader(){
+  if (booted) return; booted = true;
+  clearInterval(ldTimer);
+  document.getElementById('load').classList.add('done');
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const naira = n => (n < 0 ? '−' : '') + '₦' + Math.round(Math.abs(n || 0)).toLocaleString('en-NG');
+const short = n => { const a = Math.abs(n); return (n<0?'−':'') + '₦' + (a >= 1e6 ? (a/1e6).toFixed(a>=1e7?0:1)+'m' : a >= 1e3 ? Math.round(a/1e3)+'k' : Math.round(a)); };
+const isNeg = v => { const t = String(v).trim(); return /\d/.test(t) && /^(\(|-|\u2212)/.test(t); };
+const nz = v => { const s = String(v).trim(); return s && s !== '-' && s !== '0' && s !== '₦0'; };
+const val = v => nz(v) ? esc(v) : '—';
+
+// Private data link (Apps Script, "execute as me"); the access key is never stored in this file.
+const API = 'https://script.google.com/macros/s/AKfycbxa8avG09JtS6dj9AQU9CRSAcONjvNlBE6Q4l-WdBvU8fOSA1vnBB_IBIcM1l_3l5tGlQ/exec';
+function getKey(){
+  const m = location.hash.match(/k=([A-Za-z0-9]+)/);
+  if (m) { try { localStorage.setItem('mbKey', m[1]); } catch (e) {} return m[1]; }
+  try { return localStorage.getItem('mbKey') || ''; } catch (e) { return ''; }
+}
+function askKey(msg){
+  hideLoader();
+  document.getElementById('view').innerHTML = '<div class="keyform"><div class="eyebrow">' + esc(msg || 'Enter your MusicBox access key') + '</div>' +
+    '<input id="kin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access key">' +
+    '<button onclick="saveKey()">Open dashboard</button></div>';
+}
+function saveKey(){
+  const k = (document.getElementById('kin').value || '').trim().replace(/^.*k=/, '');
+  if (!k) return;
+  try { localStorage.setItem('mbKey', k); } catch (e) {}
+  location.hash = 'k=' + k;
+  load();
+}
+function load(){
+  const key = getKey();
+  if (!key) return askKey();
+  document.getElementById('upd').textContent = 'Updating\u2026';
+  fetch(API + '?key=' + encodeURIComponent(key), {redirect: 'follow'})
+    .then(r => r.json())
+    .then(d => {
+      if (d.error === 'bad key') { try { localStorage.removeItem('mbKey'); } catch (e) {} return askKey('That key didn\'t work. Enter the current access key'); }
+      if (d.error) throw new Error(d.error);
+      D = d; render(); hideLoader();
+    })
+    .catch(e => { hideLoader();
+      document.getElementById('upd').textContent = 'Retry';
+      if (!D) document.getElementById('view').innerHTML = '<div class="err">Could not load: ' + esc(e.message) + '<br><br>Check your internet and tap Retry.</div>'; });
+}
+function tab(t){ T = t; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); render(); window.scrollTo(0,0); }
+
+function render(){
+  if (!D) return;
+  document.getElementById('upd').textContent = D.updated + ' · Refresh';
+  document.getElementById('dot').className = D.attention.some(a => nz(a.value)) ? 'dot' : '';
+  const v = document.getElementById('view');
+  v.innerHTML = T === 'overview' ? overview() : T === 'attention' ? attention() : T === 'orders' ? orders() : reps();
+  if (T === 'overview') { drawDaily(); drawMonthly(); }
+  if (T === 'orders') { const i = document.getElementById('q'); i.value = S; i.oninput = e => { S = e.target.value; drawOrders(); }; drawOrders(); }
+}
+
+/* ---------------- Overview ---------------- */
+function overview(){
+  const p = D.perf[P];
+  let h = '<div class="seg">' + D.perf.map((x,i) => '<button class="'+(i===P?'on':'')+'" onclick="P='+i+';render()">'+esc(x.name)+'</button>').join('') + '</div>';
+  h += '<div class="eyebrow">Revenue · '+esc(p.from)+(p.to && p.to!==p.from ? ' – '+esc(p.to) : '')+'</div>';
+  h += '<div class="hero">'+val(p['Revenue (₦)'])+'</div>';
+  h += '<div class="sub">'+val(p['Orders'])+' orders · '+val(p['Average order value (₦)'])+' average</div>';
+  const stat = (k, v, s) => '<div class="stat"><div class="eyebrow">'+k+'</div><div class="n'+(isNeg(v)?' neg':'')+'">'+val(v)+'</div>'+(s?'<div class="sub">'+s+'</div>':'')+'</div>';
+  h += '<div class="stats">' +
+    stat('Gross profit', p['Gross profit (₦)'], nz(p['Gross margin']) ? esc(p['Gross margin'])+' margin' : '') +
+    stat('Ad spend', p['Ad spend (₦)'], nz(p['Sales per ₦1 of ads']) ? esc(p['Sales per ₦1 of ads'])+' return' : '') +
+    stat('Contribution', p['Contribution (₦)'], 'after ads') +
+    stat('Ad cost per order', p['Ad spend per order (₦)'], nz(p['Upsell rate']) ? esc(p['Upsell rate'])+' upsell' : '') +
+    '</div>';
+
+  h += '<div class="section"><h2>Daily revenue · last 30 days</h2><div class="chart" id="cDaily"><div class="tip"></div></div></div>';
+  h += '<div class="section"><h2><span>Revenue vs ad spend</span><span class="legend"><span><i style="background:var(--s1)"></i>Revenue</span><span><i style="background:var(--s2)"></i>Ads</span></span></h2><div class="chart" id="cMonthly"><div class="tip"></div></div></div>';
+
+  const adKey = P === 3 ? 'Last month' : (P === 2 ? 'This month' : null);
+  if (adKey){
+    const a = D.ads[adKey] || {}, keys = Object.keys(a);
+    h += '<div class="section"><h2>Ads by platform · '+adKey.toLowerCase()+'</h2><div class="list">' +
+      (keys.length ? keys.map(k => '<div class="li"><span class="l">'+esc(k)+'</span><span class="r">'+naira(a[k])+'</span></div>').join('')
+                   : '<div class="li"><span class="l">No ad spend logged</span><span class="r okmark">—</span></div>') + '</div></div>';
+  }
+  if (P === 2){
+    h += '<div class="section"><h2>This month after overhead</h2><div class="list">' +
+      D.overhead.filter(r => nz(r.value)).map(r => '<div class="li"><span class="l">'+esc(r.label.replace(' (₦)','').replace(': fixed + ads + other',''))+'</span><span class="r'+(isNeg(r.value)?' neg':'')+'">'+esc(r.value)+'</span></div>').join('') +
+      '</div></div>';
+  }
+  return h;
+}
+
+/* Bar chart helper: single axis, 4px rounded tops, 2px gaps, hover/tap tooltip */
+function barChart(el, cats, series, opts){
+  const W = 360, H = opts.h || 150, padL = 40, padB = 20, padT = 6, plotW = W - padL, plotH = H - padB - padT;
+  const max = Math.max(1, ...series.flatMap(s => s.values.map(v => Math.max(0, v))));
+  const nice = (m => { const p = Math.pow(10, Math.floor(Math.log10(m))); return Math.ceil(m / p) * p; })(max);
+  const y = v => padT + plotH - Math.max(0, v) / nice * plotH;
+  const band = plotW / cats.length, groupW = Math.min(band - 2, opts.maxGroup || 40), bw = (groupW - (series.length - 1) * 2) / series.length;
+  let s = '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(opts.label)+'">';
+  [0, .5, 1].forEach(f => { const yy = padT + plotH - f * plotH;
+    s += '<line x1="'+padL+'" x2="'+W+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--grid)" stroke-width="1"/>' +
+         '<text x="'+(padL-8)+'" y="'+(yy+4)+'" text-anchor="end" font-size="11" fill="var(--faint)">'+short(nice*f)+'</text>'; });
+  cats.forEach((c, i) => {
+    const gx = padL + i * band + (band - groupW) / 2;
+    series.forEach((ser, j) => {
+      const v = ser.values[i], x = gx + j * (bw + 2), top = y(v), hgt = padT + plotH - top;
+      if (hgt > 0.5) {
+        const r = Math.min(4, bw / 2, hgt);
+        s += '<path d="M'+x+','+(padT+plotH)+' V'+(top+r)+' Q'+x+','+top+' '+(x+r)+','+top+' H'+(x+bw-r)+' Q'+(x+bw)+','+top+' '+(x+bw)+','+(top+r)+' V'+(padT+plotH)+' Z" fill="'+ser.color+'"/>';
+      }
+    });
+    if (opts.labelEvery ? ((i % opts.labelEvery === 0 && i <= cats.length - 4) || i === cats.length - 1) : true)
+      s += '<text x="'+(gx + groupW/2)+'" y="'+(H-4)+'" text-anchor="middle" font-size="11" fill="var(--faint)">'+esc(c)+'</text>';
+    s += '<rect class="hit" data-i="'+i+'" x="'+(padL + i*band)+'" y="'+padT+'" width="'+band+'" height="'+plotH+'" fill="transparent"/>';
+  });
+  s += '</svg>';
+  el.insertAdjacentHTML('beforeend', s);
+  const tip = el.querySelector('.tip'), svg = el.querySelector('svg');
+  const show = (ev) => {
+    const t = ev.target.closest('.hit'); if (!t) return;
+    const i = +t.dataset.i, box = el.getBoundingClientRect(), sb = svg.getBoundingClientRect(), k = sb.width / W;
+    tip.innerHTML = '<b>'+esc(cats[i])+'</b><br>' + series.map(se => esc(se.name)+': '+naira(se.values[i])).join('<br>') + (opts.extra ? opts.extra(i) : '');
+    const x = sb.left - box.left + (padL + i*band + band/2) * k;
+    tip.style.left = Math.min(Math.max(x, 70), box.width - 70) + 'px';
+    tip.style.top = (sb.top - box.top + y(Math.max(...series.map(se => se.values[i]))) * k - 6) + 'px';
+    tip.style.opacity = 1;
+  };
+  svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show);
+  svg.addEventListener('pointerleave', () => tip.style.opacity = 0);
+}
+function drawDaily(){
+  const el = document.getElementById('cDaily'); if (!el || !D.daily) return;
+  barChart(el, D.daily.map(d => d.label), [{name:'Revenue', color:'var(--s1)', values: D.daily.map(d => d.revenue)}],
+    {label:'Daily revenue, last 30 days', labelEvery: 7, maxGroup: 8, extra: i => '<br>'+D.daily[i].orders+' order'+(D.daily[i].orders===1?'':'s')});
+}
+function drawMonthly(){
+  const el = document.getElementById('cMonthly'); if (!el || !D.monthly || !D.monthly.length) return;
+  barChart(el, D.monthly.map(m => m.label), [
+      {name:'Revenue', color:'var(--s1)', values: D.monthly.map(m => m.revenue)},
+      {name:'Ads', color:'var(--s2)', values: D.monthly.map(m => m.ads)}],
+    {label:'Monthly revenue and ad spend', h: 160, maxGroup: 40, extra: i => '<br>Contribution: '+naira(D.monthly[i].contribution)});
+}
+
+/* ---------------- Attention ---------------- */
+function attention(){
+  let h = '<div class="eyebrow" style="margin-bottom:12px">Things to clear</div><div class="list">';
+  D.attention.forEach(a => h += '<div class="li"><span class="l">'+esc(a.label)+'</span><span class="r">'+(nz(a.value) ? '<span class="flag">'+esc(a.value)+'</span>' : '<span class="okmark">None</span>')+'</span></div>');
+  h += '</div><div class="section"><h2>Balances owed</h2><div class="list">';
+  h += D.balances.length ? D.balances.map(b => '<div class="li"><span class="l">'+esc(b.name)+' · '+esc(b.date)+'</span><span class="r">'+esc(b.balance)+'</span></div>').join('')
+                         : '<div class="li"><span class="l">No one owes anything</span><span class="r okmark">—</span></div>';
+  return h + '</div></div>';
+}
+
+/* ---------------- Orders ---------------- */
+function orders(){
+  const fs = ['All','Unverified','Form pending','Balance due'];
+  return '<input id="q" class="search" placeholder="Search name, phone or order ID">' +
+    '<div class="pills">'+fs.map(f => '<button class="pill'+(f===F?' on':'')+'" onclick="F=\''+f+'\';render()">'+f+'</button>').join('')+'</div>' +
+    '<div id="olist"></div>';
+}
+function drawOrders(){
+  const q = S.trim().toLowerCase();
+  let list = D.orders.filter(o => !q || [o.name,o.phone,o.id,o.item,o.rep].join(' ').toLowerCase().indexOf(q) >= 0);
+  if (F === 'Unverified') list = list.filter(o => o.verified !== 'Yes' && o.status !== 'Cancelled');
+  if (F === 'Form pending') list = list.filter(o => o.form !== 'Yes' && ['Cancelled','Refunded'].indexOf(o.status) < 0);
+  if (F === 'Balance due') list = list.filter(o => nz(o.balance) && !isNeg(o.balance));
+  const el = document.getElementById('olist');
+  el.innerHTML = !list.length ? '<div class="empty">No orders</div>' : list.map(o =>
+    '<div class="ord"><div class="a"><span class="nm">'+esc(o.name)+'</span><span class="amt">'+esc(o.total)+'</span></div>' +
+    '<div class="m">'+esc(o.date)+' · '+esc(o.item || '—')+(o.rep && o.rep !== '—' ? ' · '+esc(o.rep) : '')+'</div>' +
+    '<div class="marks"><span>'+esc(o.status)+'</span>' +
+      '<span class="'+(o.verified==='Yes'?'':'x')+'">'+(o.verified==='Yes'?'✓ Verified':'○ Not verified')+'</span>' +
+      '<span class="'+(o.form==='Yes'?'':'x')+'">'+(o.form==='Yes'?'✓ Form':'○ Form pending')+'</span>' +
+      (nz(o.balance) && !isNeg(o.balance) ? '<span class="x">Owes '+esc(o.balance)+'</span>' : '') +
+    '</div></div>').join('');
+}
+
+/* ---------------- Reps ---------------- */
+function reps(){
+  if (!D.reps.length) return '<div class="empty">No reps yet</div>';
+  const max = Math.max(1, ...D.reps.map(r => r.monthSales));
+  return '<div class="eyebrow" style="margin-bottom:6px">Sales this month</div><div class="list">' + D.reps.map(r =>
+    '<div class="rep"><div class="a"><span class="nm" style="font-weight:600">'+esc(r.name)+'</span><span style="font-weight:600">'+naira(r.monthSales)+'</span></div>' +
+    '<div class="bar"><i style="width:'+Math.round(r.monthSales/max*100)+'%"></i></div>' +
+    '<div class="m sub">'+r.monthOrders+' orders this month · '+r.weekOrders+' this week' +
+      (r.toNext !== undefined && nz(r.toNext) ? ' · '+esc(r.toNext)+' to next bonus tier' : '') + '</div></div>').join('') + '</div>';
+}
+
+load();
+setInterval(load, 5 * 60 * 1000);
+window.addEventListener('hashchange', () => { if (/k=/.test(location.hash)) load(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D) load(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
