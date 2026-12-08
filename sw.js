@@ -1,5 +1,5 @@
 // MusicBox app shell cache. Data always comes live from the network.
-const CACHE = 'musicbox-v1';
+const CACHE = 'musicbox-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

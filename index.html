@@ -71,6 +71,15 @@
   .ord .m{font-size:12px;color:var(--muted);margin-top:2px}
   .marks{display:flex;gap:12px;margin-top:6px;font-size:12px;color:var(--muted)}
   .marks .x{color:var(--bad)}
+  .marks{flex-wrap:wrap}
+  .vrow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .vbtn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  .vbtn.go{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .vbtn.ok{background:none;border-color:transparent;color:var(--good);padding-left:0}
+  .vbtn:disabled{opacity:.6}
+  .vlink{font-size:13px;color:var(--s1);text-decoration:none}
+  .vmeta{font-size:12px;color:var(--muted);margin-top:4px}
+  .li.tap{cursor:pointer}
   .rep{padding:14px 0;border-bottom:1px solid var(--line)}
   .rep:last-child{border-bottom:0}
   .rep .a{display:flex;justify-content:space-between}
@@ -312,7 +321,7 @@ function drawMonthly(){
 /* ---------------- Attention ---------------- */
 function attention(){
   let h = '<div class="eyebrow" style="margin-bottom:12px">Things to clear</div><div class="list">';
-  D.attention.forEach(a => h += '<div class="li"><span class="l">'+esc(a.label)+'</span><span class="r">'+(nz(a.value) ? '<span class="flag">'+esc(a.value)+'</span>' : '<span class="okmark">None</span>')+'</span></div>');
+  D.attention.forEach(a => h += '<div class="li'+(/not verified/i.test(a.label) && nz(a.value) ? ' tap" onclick="F=\'Unverified\';tab(\'orders\')' : '')+'"><span class="l">'+esc(a.label)+'</span><span class="r">'+(nz(a.value) ? '<span class="flag">'+esc(a.value)+'</span>' : '<span class="okmark">None</span>')+'</span></div>');
   h += '</div><div class="section"><h2>Balances owed</h2><div class="list">';
   h += D.balances.length ? D.balances.map(b => '<div class="li"><span class="l">'+esc(b.name)+' · '+esc(b.date)+'</span><span class="r">'+esc(b.balance)+'</span></div>').join('')
                          : '<div class="li"><span class="l">No one owes anything</span><span class="r okmark">—</span></div>';
@@ -333,14 +342,61 @@ function drawOrders(){
   if (F === 'Form pending') list = list.filter(o => o.form !== 'Yes' && ['Cancelled','Refunded'].indexOf(o.status) < 0);
   if (F === 'Balance due') list = list.filter(o => nz(o.balance) && !isNeg(o.balance));
   const el = document.getElementById('olist');
-  el.innerHTML = !list.length ? '<div class="empty">No orders</div>' : list.map(o =>
-    '<div class="ord"><div class="a"><span class="nm">'+esc(o.name)+'</span><span class="amt">'+esc(o.total)+'</span></div>' +
+  el.innerHTML = !list.length ? '<div class="empty">No orders</div>' : list.map(o => {
+    const canVerify = o.verified !== 'Yes' && ['Cancelled','Refunded'].indexOf(o.status) < 0;
+    return '<div class="ord" data-id="'+esc(o.id)+'"><div class="a"><span class="nm">'+esc(o.name)+'</span><span class="amt">'+esc(o.total)+'</span></div>' +
     '<div class="m">'+esc(o.date)+' · '+esc(o.item || '—')+(o.rep && o.rep !== '—' ? ' · '+esc(o.rep) : '')+'</div>' +
+    (o.sender || o.paid ? '<div class="vmeta">Paid '+esc(o.paid || '—')+(o.paidInto ? ' into '+esc(o.paidInto) : '')+(o.sender ? ' by '+esc(o.sender) : '')+'</div>' : '') +
     '<div class="marks"><span>'+esc(o.status)+'</span>' +
-      '<span class="'+(o.verified==='Yes'?'':'x')+'">'+(o.verified==='Yes'?'✓ Verified':'○ Not verified')+'</span>' +
+      '<span class="'+(o.verified==='Yes'?'':'x')+'">'+(o.verified==='Yes'?'✓ Verified'+(o.verifiedBy ? ' by '+esc(o.verifiedBy) : ''):'○ Not verified')+'</span>' +
       '<span class="'+(o.form==='Yes'?'':'x')+'">'+(o.form==='Yes'?'✓ Form':'○ Form pending')+'</span>' +
       (nz(o.balance) && !isNeg(o.balance) ? '<span class="x">Owes '+esc(o.balance)+'</span>' : '') +
-    '</div></div>').join('');
+    '</div>' +
+    ((canVerify || o.receipt) ? '<div class="vrow">' +
+      (canVerify ? '<button class="vbtn" onclick="verifyTap(this)">Verify payment</button>' : '') +
+      (o.receipt ? '<a class="vlink" href="'+esc(o.receipt)+'" target="_blank" rel="noopener">View receipt</a>' : (canVerify ? '<span class="vmeta" style="margin:0">No receipt uploaded</span>' : '')) +
+    '</div>' : '') +
+    '</div>';
+  }).join('');
+}
+
+/* ---------------- Verify ---------------- */
+function verifierName(){ try { return localStorage.getItem('mbName') || ''; } catch (e) { return ''; } }
+function verifyTap(btn){
+  const card = btn.closest('.ord'), id = card.dataset.id, row = btn.parentNode;
+  const name = verifierName();
+  if (!name) {
+    row.dataset.orig = row.innerHTML;
+    row.innerHTML = '<span class="vmeta" style="margin:0">Who is verifying?</span>' +
+      ['Daniel','Martins'].map(n => '<button class="vbtn" onclick="setVerifier(this,\''+n+'\')">'+n+'</button>').join('');
+    return;
+  }
+  if (btn.dataset.armed !== '1') {
+    btn.dataset.armed = '1'; btn.classList.add('go');
+    btn.textContent = 'Tap again to confirm (' + name + ')';
+    setTimeout(() => { if (btn.isConnected && btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.classList.remove('go'); btn.textContent = 'Verify payment'; } }, 5000);
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Saving\u2026';
+  fetch(API + '?action=verify&key=' + encodeURIComponent(getKey()) + '&id=' + encodeURIComponent(id) + '&by=' + encodeURIComponent(name))
+    .then(r => r.json())
+    .then(d => {
+      if (d.error) throw new Error(d.error);
+      const o = D.orders.find(x => x.id === id); if (o) { o.verified = 'Yes'; o.verifiedBy = d.by; }
+      btn.className = 'vbtn ok'; btn.textContent = d.already ? '✓ Already verified by ' + d.by : '✓ Verified by ' + d.by;
+      setTimeout(() => { if (T === 'orders') drawOrders(); }, 1500);
+    })
+    .catch(e => { btn.disabled = false; btn.dataset.armed = ''; btn.classList.remove('go'); btn.textContent = 'Retry verify'; alertInline(row, 'Could not save: ' + e.message); });
+}
+function setVerifier(b, n){
+  try { localStorage.setItem('mbName', n); } catch (e) {}
+  const row = b.parentNode, card = b.closest('.ord');
+  row.innerHTML = row.dataset.orig || '<button class="vbtn" onclick="verifyTap(this)">Verify payment</button>';
+  verifyTap(row.querySelector('.vbtn'));
+}
+function alertInline(row, msg){
+  let m = row.querySelector('.verr'); if (!m) { m = document.createElement('span'); m.className = 'vmeta verr'; m.style.color = 'var(--bad)'; m.style.margin = '0'; row.appendChild(m); }
+  m.textContent = msg;
 }
 
 /* ---------------- Reps ---------------- */
